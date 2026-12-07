@@ -108,90 +108,185 @@ const $ = id => document.getElementById(id);
 const chatEl = $('chat'), input = $('prompt'), sendBtn = $('sendBtn');
 let generator = null, loading = false, generating = false, history = [];
 const SYSTEM = 'Ты NeuroCore AI — полезный, дружелюбный и точный ИИ-помощник. Отвечай на русском языке, если пользователь пишет по-русски. Пиши понятно и по делу. Если не знаешь ответа, честно скажи. Для кода давай законченные рабочие примеры и кратко объясняй запуск.';
-function setStatus(text, ready=false){$('statusText').textContent=text;$('statusDot').classList.toggle('ready',ready)}
-function setNotice(text, error=false){$('welcomeNotice').textContent=text;$('welcomeNotice').classList.toggle('error',error)}
-function addMessage(role,text){
-  $('welcome').style.display='none';
-  const wrap=document.createElement('div');wrap.className='message '+role;
-  const avatar=document.createElement('div');avatar.className='avatar';avatar.textContent=role==='user'?'Я':'N';
-  const bubble=document.createElement('div');bubble.className='bubble';bubble.textContent=text;
-  wrap.append(avatar,bubble);chatEl.append(wrap);chatEl.scrollTop=chatEl.scrollHeight;return bubble;
+
+function setStatus(text, ready = false) {
+  $('statusText').textContent = text;
+  $('statusDot').classList.toggle('ready', ready);
 }
-function showTyping(){
-  const wrap=document.createElement('div');wrap.className='message';wrap.id='typing';
-  const avatar=document.createElement('div');avatar.className='avatar';avatar.textContent='N';
-  const dots=document.createElement('div');dots.className='bubble typing';dots.innerHTML='<i></i><i></i><i></i>';
-  wrap.append(avatar,dots);chatEl.append(wrap);chatEl.scrollTop=chatEl.scrollHeight;
+function setNotice(text, error = false) {
+  $('welcomeNotice').textContent = text;
+  $('welcomeNotice').classList.toggle('error', error);
 }
-function removeTyping(){ $('typing')?.remove(); }
-async function loadModel(){
-  if(generator)return true;
-  if(loading)return false;
-  loading=true;$('loadBtn').disabled=true;$('loadBtn').textContent='Загрузка…';
-  $('progress').style.display='block';$('progressBar').style.width='0%';
-  setStatus('Загружаю модель');$('modelMessage').textContent='Подключение к модели…';
-  try{
-    const {pipeline,env}=await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.7.2');
-    env.allowLocalModels=false;
-    env.useBrowserCache=true;
-    // Keep browser storage persistent when the browser permits it.
-    try { if(navigator.storage?.persist) await navigator.storage.persist(); } catch (_) {}
-    // On modest Android phones, WebGPU initialization can crash the tab after
-    // the download reaches 100%. Use the lower-memory WASM backend instead.
-    if(env.backends?.onnx?.wasm){
-      env.backends.onnx.wasm.numThreads=2;
-      env.backends.onnx.wasm.proxy=false;
+function addMessage(role, text) {
+  $('welcome').style.display = 'none';
+  const wrap = document.createElement('div');
+  wrap.className = 'message ' + role;
+  const avatar = document.createElement('div');
+  avatar.className = 'avatar';
+  avatar.textContent = role === 'user' ? 'Я' : 'N';
+  const bubble = document.createElement('div');
+  bubble.className = 'bubble';
+  bubble.textContent = text;
+  wrap.append(avatar, bubble);
+  chatEl.append(wrap);
+  chatEl.scrollTop = chatEl.scrollHeight;
+  return bubble;
+}
+function showTyping() {
+  const wrap = document.createElement('div');
+  wrap.className = 'message';
+  wrap.id = 'typing';
+  const avatar = document.createElement('div');
+  avatar.className = 'avatar';
+  avatar.textContent = 'N';
+  const dots = document.createElement('div');
+  dots.className = 'bubble typing';
+  dots.innerHTML = '<i></i><i></i><i></i>';
+  wrap.append(avatar, dots);
+  chatEl.append(wrap);
+  chatEl.scrollTop = chatEl.scrollHeight;
+}
+function removeTyping() { $('typing')?.remove(); }
+
+async function loadModel() {
+  if (generator) return true;
+  if (loading) return false;
+  loading = true;
+  $('loadBtn').disabled = true;
+  $('loadBtn').textContent = 'Загрузка…';
+  $('progress').style.display = 'block';
+  $('progressBar').style.width = '0%';
+  setStatus('Загружаю модель');
+  $('modelMessage').textContent = 'Подключение к модели…';
+
+  try {
+    const { pipeline, env } = await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.7.2');
+    env.allowLocalModels = false;
+    env.useBrowserCache = true;
+
+    try { if (navigator.storage?.persist) await navigator.storage.persist(); } catch (_) {}
+
+    if (env.backends?.onnx?.wasm) {
+      env.backends.onnx.wasm.numThreads = 1;
+      env.backends.onnx.wasm.proxy = false;
     }
+
     const progress_callback = (p) => {
-      if(p.status==='progress' && Number.isFinite(p.progress)){
-        const n=Math.max(0,Math.min(100,p.progress));
-        $('progressBar').style.width=n+'%';
-        $('modelMessage').textContent='Загрузка модели: '+Math.round(n)+'%';
-      } else if(p.status==='done') {
-        $('modelMessage').textContent='Файлы загружены — запуск модели…';
-      } else if(p.status==='downloading') {
-        $('modelMessage').textContent='Скачивание '+(p.file||'файлов модели');
+      if (!p) return;
+      if (p.status === 'progress' && Number.isFinite(p.progress)) {
+        const n = Math.max(0, Math.min(100, p.progress));
+        $('progressBar').style.width = n + '%';
+        $('modelMessage').textContent = 'Загрузка модели: ' + Math.round(n) + '%';
+      } else if (p.status === 'done') {
+        $('modelMessage').textContent = 'Файлы загружены — запуск модели…';
+      } else if (p.status === 'downloading') {
+        $('modelMessage').textContent = 'Скачивание ' + (p.file || 'файлов модели');
       }
     };
-    generator=await pipeline('text-generation',MODEL,{device:'wasm',dtype:'q4',progress_callback});
-    setStatus('ИИ готов',true);$('modelMessage').textContent='Модель загружена';$('loadBtn').textContent='ИИ готов';$('loadBtn').disabled=true;
-    $('progressBar').style.width='100%';setNotice('NeuroCore готов к работе.');
+
+    generator = await pipeline('text-generation', MODEL, {
+      device: 'wasm',
+      dtype: 'int8',
+      progress_callback
+    });
+
+    setStatus('ИИ готов', true);
+    $('modelMessage').textContent = 'Модель загружена';
+    $('loadBtn').textContent = 'ИИ готов';
+    $('loadBtn').disabled = true;
+    $('progressBar').style.width = '100%';
+    setNotice('NeuroCore готов к работе.');
     return true;
-  }catch(err){
-    console.error(err);generator=null;
-    setStatus('Ошибка загрузки');$('modelMessage').textContent='Не удалось загрузить модель';
-    $('loadBtn').textContent='Повторить загрузку';$('loadBtn').disabled=false;
-    setNotice('Не удалось запустить модель. Возможно, браузеру не хватило памяти. Перезагрузи страницу и попробуй ещё раз.',true);
+  } catch (err) {
+    console.error(err);
+    generator = null;
+    setStatus('Ошибка загрузки');
+    $('modelMessage').textContent = 'Не удалось загрузить модель';
+    $('loadBtn').textContent = 'Повторить загрузку';
+    $('loadBtn').disabled = false;
+    setNotice('Не удалось запустить модель. Возможно, браузеру не хватило памяти. Закрой лишние вкладки, перезагрузи страницу и попробуй ещё раз.', true);
     return false;
-  }finally{loading=false}
+  } finally {
+    loading = false;
+  }
 }
-async function sendMessage(text){
-  text=text.trim();if(!text||generating)return;
-  input.value='';resizeInput();addMessage('user',text);
-  history.push({role:'user',content:text});
-  generating=true;sendBtn.disabled=true;
-  const ok=await loadModel();
-  if(!ok){generating=false;sendBtn.disabled=false;return}
+
+async function sendMessage(text) {
+  text = text.trim();
+  if (!text || generating) return;
+  input.value = '';
+  resizeInput();
+  addMessage('user', text);
+  history.push({ role: 'user', content: text });
+  generating = true;
+  sendBtn.disabled = true;
+
+  const ok = await loadModel();
+  if (!ok) {
+    generating = false;
+    sendBtn.disabled = false;
+    return;
+  }
+
   showTyping();
-  try{
-    const messages=[{role:'system',content:SYSTEM},...history.slice(-10)];
-    const output=await generator(messages,{max_new_tokens:140,temperature:0.7,do_sample:true,repetition_penalty:1.05});
-    const result=output?.[0]?.generated_text;
-    let answer=Array.isArray(result)?result[result.length-1]?.content:String(result||'').trim();
-    if(!answer)answer='Не получилось сформировать ответ. Попробуй переформулировать вопрос.';
-    removeTyping();addMessage('assistant',answer);history.push({role:'assistant',content:answer});
-    history=history.slice(-12);
-  }catch(err){
-    console.error(err);removeTyping();addMessage('assistant','Произошла ошибка при генерации ответа. Попробуй ещё раз.'); 
-  }finally{generating=false;sendBtn.disabled=false}
+  try {
+    const messages = [{ role: 'system', content: SYSTEM }, ...history.slice(-8)];
+    const output = await generator(messages, {
+      max_new_tokens: 128,
+      temperature: 0.7,
+      top_p: 0.9,
+      do_sample: true,
+      repetition_penalty: 1.05
+    });
+
+    const result = output?.[0]?.generated_text;
+    let answer = '';
+    if (Array.isArray(result)) {
+      answer = result[result.length - 1]?.content || '';
+    } else if (typeof result === 'string') {
+      answer = result;
+    }
+    answer = String(answer || '').trim();
+    if (!answer) answer = 'Не получилось сформировать ответ. Попробуй переформулировать вопрос.';
+
+    removeTyping();
+    addMessage('assistant', answer);
+    history.push({ role: 'assistant', content: answer });
+    history = history.slice(-10);
+  } catch (err) {
+    console.error(err);
+    removeTyping();
+    addMessage('assistant', 'Произошла ошибка при генерации ответа. Попробуй ещё раз.');
+  } finally {
+    generating = false;
+    sendBtn.disabled = false;
+  }
 }
-function resizeInput(){input.style.height='auto';input.style.height=Math.min(input.scrollHeight,140)+'px'}
-input.addEventListener('input',resizeInput);
-input.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();sendMessage(input.value)}});
-sendBtn.addEventListener('click',()=>sendMessage(input.value));
-$('loadBtn').addEventListener('click',loadModel);
-$('clearBtn').addEventListener('click',()=>{history=[];chatEl.innerHTML='';$('welcome').style.display='flex';setNotice(generator?'NeuroCore готов к работе.':'Нажми «Загрузить ИИ», чтобы начать')});
-document.querySelectorAll('[data-prompt]').forEach(b=>b.addEventListener('click',()=>{input.value=b.dataset.prompt;resizeInput();input.focus()}));
+
+function resizeInput() {
+  input.style.height = 'auto';
+  input.style.height = Math.min(input.scrollHeight, 140) + 'px';
+}
+input.addEventListener('input', resizeInput);
+input.addEventListener('keydown', e => {
+  if (e.key === 'Enter' && !e.shiftKey) {
+    e.preventDefault();
+    sendMessage(input.value);
+  }
+});
+sendBtn.addEventListener('click', () => sendMessage(input.value));
+$('loadBtn').addEventListener('click', loadModel);
+$('clearBtn').addEventListener('click', () => {
+  history = [];
+  chatEl.innerHTML = '';
+  $('welcome').style.display = 'flex';
+  setNotice(generator ? 'NeuroCore готов к работе.' : 'Нажми «Загрузить ИИ», чтобы начать');
+});
+document.querySelectorAll('[data-prompt]').forEach(b => b.addEventListener('click', () => {
+  input.value = b.dataset.prompt;
+  resizeInput();
+  input.focus();
+}));
 </script>
 </body>
-                          </html>
+        </html>
