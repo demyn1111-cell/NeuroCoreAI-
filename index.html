@@ -152,7 +152,7 @@ async function loadModel() {
     // Используем официальный ONNX-репозиторий и q4f16 (самый маленький файл, ~112MB)
     generator = await pipeline('text-generation', MODEL, {
       device: 'wasm',
-      dtype: 'q4f16',
+      dtype: 'q4',
       progress_callback: cb
     });
 
