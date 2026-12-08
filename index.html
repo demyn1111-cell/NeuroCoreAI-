@@ -232,7 +232,7 @@ async function sendMessage(text) {
   try {
     const messages = [{ role: 'system', content: SYSTEM }, ...history.slice(-4)];
     const output = await generator(messages, {
-      max_new_tokens: 80,
+      max_new_tokens: 300,
       temperature: 0.7,
       top_p: 0.9,
       do_sample: true,
