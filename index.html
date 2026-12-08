@@ -107,8 +107,7 @@ const MODEL = 'HuggingFaceTB/SmolLM2-135M-Instruct';
 const $ = id => document.getElementById(id);
 const chatEl = $('chat'), input = $('prompt'), sendBtn = $('sendBtn');
 let generator = null, loading = false, generating = false, history = [];
-// Слегка улучшенный промпт для большей точности
-const SYSTEM = 'You are NeuroCore AI, a helpful and concise AI assistant. Provide clear, factual answers in English.';
+const SYSTEM = 'You are NeuroCore AI, a helpful assistant. Answer clearly and briefly in English.';
 
 function setStatus(text, ready = false) {
   $('statusText').textContent = text;
@@ -231,14 +230,13 @@ async function sendMessage(text) {
 
   showTyping();
   try {
-    // Ваши стабильные настройки (история 2, токены 70)
-    const messages = [{ role: 'system', content: SYSTEM }, ...history.slice(-2)];
+    const messages = [{ role: 'system', content: SYSTEM }, ...history.slice(-4)];
     const output = await generator(messages, {
       max_new_tokens: 80,
-      temperature: 0.6, // Снижено с 0.7 для меньшего бреда
-      top_p: 0.85,      // Снижено с 0.9 для большей точности
+      temperature: 0.7,
+      top_p: 0.9,
       do_sample: true,
-      repetition_penalty: 1.1 // Чуть выше, чтобы не зацикливалась
+      repetition_penalty: 1.05
     });
 
     const result = output?.[0]?.generated_text;
@@ -254,7 +252,7 @@ async function sendMessage(text) {
     removeTyping();
     addMessage('assistant', answer);
     history.push({ role: 'assistant', content: answer });
-    history = history.slice(-4);
+    history = history.slice(-6);
   } catch (err) {
     console.error(err);
     removeTyping();
@@ -291,4 +289,4 @@ document.querySelectorAll('[data-prompt]').forEach(b => b.addEventListener('clic
 }));
 </script>
 </body>
-                                                                                                             </html>
+                                                                </html>
