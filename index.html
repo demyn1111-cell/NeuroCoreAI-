@@ -234,7 +234,7 @@ async function sendMessage(text) {
     // Ваши стабильные настройки (история 2, токены 70)
     const messages = [{ role: 'system', content: SYSTEM }, ...history.slice(-2)];
     const output = await generator(messages, {
-      max_new_tokens: 120,
+      max_new_tokens: 95,
       temperature: 0.6, // Снижено с 0.7 для меньшего бреда
       top_p: 0.85,      // Снижено с 0.9 для большей точности
       do_sample: true,
