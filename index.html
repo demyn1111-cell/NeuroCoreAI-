@@ -108,7 +108,7 @@ const $ = id => document.getElementById(id);
 const chatEl = $('chat'), input = $('prompt'), sendBtn = $('sendBtn');
 let generator = null, loading = false, generating = false, history = [];
 // Слегка улучшенный промпт для большей точности
-const SYSTEM = 'You are NeuroCore AI, a helpful and concise AI assistant. Provide clear, factual answers in English.';
+const SYSTEM = 'You are NeuroCore AI, a helpful and concise AI assistant. Provide clear, factual answers in English and Russia';
 
 function setStatus(text, ready = false) {
   $('statusText').textContent = text;
@@ -234,7 +234,7 @@ async function sendMessage(text) {
     // Ваши стабильные настройки (история 2, токены 70)
     const messages = [{ role: 'system', content: SYSTEM }, ...history.slice(-2)];
     const output = await generator(messages, {
-      max_new_tokens: 95,
+      max_new_tokens: 80,
       temperature: 0.6, // Снижено с 0.7 для меньшего бреда
       top_p: 0.85,      // Снижено с 0.9 для большей точности
       do_sample: true,
