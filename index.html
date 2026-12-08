@@ -164,6 +164,8 @@ async function loadModel() {
     env.allowLocalModels = false;
     env.useBrowserCache = true;
 
+    try { if (navigator.storage?.persist) await navigator.storage.persist(); } catch (_) {}
+
     if (env.backends?.onnx?.wasm) {
       env.backends.onnx.wasm.numThreads = 1;
       env.backends.onnx.wasm.proxy = false;
@@ -228,10 +230,9 @@ async function sendMessage(text) {
 
   showTyping();
   try {
-    // Ваши стабильные настройки: история 2, токены 70
-    const messages = [{ role: 'system', content: SYSTEM }, ...history.slice(-2)];
+    const messages = [{ role: 'system', content: SYSTEM }, ...history.slice(-4)];
     const output = await generator(messages, {
-      max_new_tokens: 70,
+      max_new_tokens: 80,
       temperature: 0.7,
       top_p: 0.9,
       do_sample: true,
@@ -251,7 +252,7 @@ async function sendMessage(text) {
     removeTyping();
     addMessage('assistant', answer);
     history.push({ role: 'assistant', content: answer });
-    history = history.slice(-4);
+    history = history.slice(-6);
   } catch (err) {
     console.error(err);
     removeTyping();
@@ -288,4 +289,4 @@ document.querySelectorAll('[data-prompt]').forEach(b => b.addEventListener('clic
 }));
 </script>
 </body>
-        </html>
+  </html>
