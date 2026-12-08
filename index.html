@@ -4,7 +4,6 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#090d18">
-<meta name="description" content="NeuroCore AI — персональный ИИ-ассистент в браузере.">
 <title>NeuroCore AI</title>
 <style>
 :root{color-scheme:dark;--bg:#080c16;--panel:#101827;--panel2:#141f31;--line:#243149;--text:#edf3ff;--muted:#91a0b8;--blue:#58a6ff;--violet:#9b7bff;--good:#5bd6a2;--danger:#ff7d89}
@@ -88,7 +87,7 @@ textarea::placeholder{color:#71819b}
   <section class="chat" id="chat" aria-live="polite"></section>
   <div class="composer-wrap">
     <div class="loadline">
-      <span id="modelMessage">Модель: SmolLM2 135M Instruct</span>
+      <span id="modelMessage">Модель: SmolLM2 360M Instruct</span>
       <div class="progress" id="progress"><span id="progressBar"></span></div>
       <button id="loadBtn" style="border:0;background:none;color:#8fc5ff;font-size:11px;font-weight:700;cursor:pointer;padding:3px 0">Загрузить ИИ</button>
     </div>
@@ -103,7 +102,7 @@ textarea::placeholder{color:#71819b}
 </main>
 </div>
 <script type="module">
-const MODEL = 'HuggingFaceTB/SmolLM2-135M-Instruct';
+const MODEL = 'HuggingFaceTB/SmolLM2-360M-Instruct';
 const $ = id => document.getElementById(id);
 const chatEl = $('chat'), input = $('prompt'), sendBtn = $('sendBtn');
 let generator = null, loading = false, generating = false, history = [];
@@ -184,9 +183,10 @@ async function loadModel() {
       }
     };
 
+    // q4 для 360M — самый компактный вариант этой модели
     generator = await pipeline('text-generation', MODEL, {
       device: 'wasm',
-      dtype: 'int8',
+      dtype: 'q4',
       progress_callback
     });
 
@@ -204,7 +204,7 @@ async function loadModel() {
     $('modelMessage').textContent = 'Не удалось загрузить модель';
     $('loadBtn').textContent = 'Повторить загрузку';
     $('loadBtn').disabled = false;
-    setNotice('Не удалось запустить модель. Возможно, браузеру не хватило памяти. Закрой лишние вкладки, перезагрузи страницу и попробуй ещё раз.', true);
+    setNotice('Не удалось запустить модель. Скорее всего, не хватило памяти. Попробуйте перезагрузить телефон.', true);
     return false;
   } finally {
     loading = false;
@@ -230,7 +230,8 @@ async function sendMessage(text) {
 
   showTyping();
   try {
-    const messages = [{ role: 'system', content: SYSTEM }, ...history.slice(-4)];
+    // Ваши стабильные настройки: история -2, токены 70
+    const messages = [{ role: 'system', content: SYSTEM }, ...history.slice(-2)];
     const output = await generator(messages, {
       max_new_tokens: 70,
       temperature: 0.7,
@@ -252,7 +253,7 @@ async function sendMessage(text) {
     removeTyping();
     addMessage('assistant', answer);
     history.push({ role: 'assistant', content: answer });
-    history = history.slice(-2);
+    history = history.slice(-4);
   } catch (err) {
     console.error(err);
     removeTyping();
