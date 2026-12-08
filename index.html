@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#090d18">
+<meta name="description" content="NeuroCore AI — персональный ИИ-ассистент в браузере.">
 <title>NeuroCore AI</title>
 <style>
 :root{color-scheme:dark;--bg:#080c16;--panel:#101827;--panel2:#141f31;--line:#243149;--text:#edf3ff;--muted:#91a0b8;--blue:#58a6ff;--violet:#9b7bff;--good:#5bd6a2;--danger:#ff7d89}
@@ -87,7 +88,7 @@ textarea::placeholder{color:#71819b}
   <section class="chat" id="chat" aria-live="polite"></section>
   <div class="composer-wrap">
     <div class="loadline">
-      <span id="modelMessage">Модель: SmolLM2 135M</span>
+      <span id="modelMessage">Модель: SmolLM2 135M Instruct</span>
       <div class="progress" id="progress"><span id="progressBar"></span></div>
       <button id="loadBtn" style="border:0;background:none;color:#8fc5ff;font-size:11px;font-weight:700;cursor:pointer;padding:3px 0">Загрузить ИИ</button>
     </div>
@@ -106,7 +107,7 @@ const MODEL = 'HuggingFaceTB/SmolLM2-135M-Instruct';
 const $ = id => document.getElementById(id);
 const chatEl = $('chat'), input = $('prompt'), sendBtn = $('sendBtn');
 let generator = null, loading = false, generating = false, history = [];
-const SYSTEM = 'You are NeuroCore AI, a helpful AI. Answer briefly and clearly in English.';
+const SYSTEM = 'You are NeuroCore AI, a helpful assistant. Answer clearly and briefly in English.';
 
 function setStatus(text, ready = false) {
   $('statusText').textContent = text;
@@ -227,12 +228,12 @@ async function sendMessage(text) {
 
   showTyping();
   try {
-    // Скорость и краткость:
+    // Ваши стабильные настройки: история 2, токены 70
     const messages = [{ role: 'system', content: SYSTEM }, ...history.slice(-2)];
     const output = await generator(messages, {
-      max_new_tokens: 40, // Уменьшено до 40 для скорости
-      temperature: 0.5,   // Понижено для скорости и точности
-      top_p: 0.85,
+      max_new_tokens: 70,
+      temperature: 0.7,
+      top_p: 0.9,
       do_sample: true,
       repetition_penalty: 1.05
     });
@@ -245,7 +246,7 @@ async function sendMessage(text) {
       answer = result;
     }
     answer = String(answer || '').trim();
-    if (!answer) answer = 'Could not generate a response.';
+    if (!answer) answer = 'Could not generate a response. Try rephrasing.';
 
     removeTyping();
     addMessage('assistant', answer);
@@ -287,4 +288,4 @@ document.querySelectorAll('[data-prompt]').forEach(b => b.addEventListener('clic
 }));
 </script>
 </body>
-    </html>
+        </html>
