@@ -79,9 +79,9 @@ textarea::placeholder{color:#71819b}
     <h1>Твои идеи.<br><span class="grad">Мой интеллект.</span></h1>
     <p class="subtitle">NeuroCore — персональный ИИ-помощник. Задавай вопросы, обсуждай идеи и создавай новое.</p>
     <div class="suggestions">
-      <button class="suggestion" data-prompt="Придумай интересный проект на HTML">💡 Идея проекта</button>
-      <button class="suggestion" data-prompt="Объясни простыми словами, как работает нейросеть">🧠 Как работает ИИ?</button>
-      <button class="suggestion" data-prompt="Помоги написать простой сайт">⌨️ Создать сайт</button>
+      <button class="suggestion" data-prompt="Invent an interesting HTML project">💡 Project idea</button>
+      <button class="suggestion" data-prompt="Explain simply how a neural network works">🧠 How does AI work?</button>
+      <button class="suggestion" data-prompt="Help me write a simple website">⌨️ Create a website</button>
     </div>
     <div class="notice" id="welcomeNotice">Нажми «Загрузить ИИ», чтобы начать</div>
   </section>
@@ -93,12 +93,12 @@ textarea::placeholder{color:#71819b}
       <button id="loadBtn" style="border:0;background:none;color:#8fc5ff;font-size:11px;font-weight:700;cursor:pointer;padding:3px 0">Загрузить ИИ</button>
     </div>
     <div class="composer">
-      <textarea id="prompt" rows="1" placeholder="Напиши сообщение..." enterkeyhint="send" aria-label="Сообщение"></textarea>
-      <button class="primary" id="sendBtn" aria-label="Отправить" title="Отправить">
+      <textarea id="prompt" rows="1" placeholder="Write a message..." enterkeyhint="send" aria-label="Message"></textarea>
+      <button class="primary" id="sendBtn" aria-label="Send" title="Send">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m5 12 14-7-4 14-3-6-7-1Z"/><path d="m12 13 7-8"/></svg>
       </button>
     </div>
-    <div class="foot">Ответы генерируются на устройстве. Для первой загрузки модели нужен интернет.</div>
+    <div class="foot">Answers are generated on-device. Internet needed for the first load.</div>
   </div>
 </main>
 </div>
@@ -107,7 +107,7 @@ const MODEL = 'HuggingFaceTB/SmolLM2-135M-Instruct';
 const $ = id => document.getElementById(id);
 const chatEl = $('chat'), input = $('prompt'), sendBtn = $('sendBtn');
 let generator = null, loading = false, generating = false, history = [];
-const SYSTEM = 'Ты NeuroCore AI — полезный, дружелюбный и точный ИИ-помощник. Отвечай на русском языке, если пользователь пишет по-русски. Пиши понятно и по делу. Если не знаешь ответа, честно скажи. Для кода давай законченные рабочие примеры и кратко объясняй запуск.';
+const SYSTEM = 'You are NeuroCore AI, a helpful assistant. Answer clearly and briefly in English.';
 
 function setStatus(text, ready = false) {
   $('statusText').textContent = text;
@@ -123,7 +123,7 @@ function addMessage(role, text) {
   wrap.className = 'message ' + role;
   const avatar = document.createElement('div');
   avatar.className = 'avatar';
-  avatar.textContent = role === 'user' ? 'Я' : 'N';
+  avatar.textContent = role === 'user' ? 'U' : 'N';
   const bubble = document.createElement('div');
   bubble.className = 'bubble';
   bubble.textContent = text;
@@ -230,9 +230,9 @@ async function sendMessage(text) {
 
   showTyping();
   try {
-    const messages = [{ role: 'system', content: SYSTEM }, ...history.slice(-8)];
+    const messages = [{ role: 'system', content: SYSTEM }, ...history.slice(-4)];
     const output = await generator(messages, {
-      max_new_tokens: 128,
+      max_new_tokens: 80,
       temperature: 0.7,
       top_p: 0.9,
       do_sample: true,
@@ -247,16 +247,16 @@ async function sendMessage(text) {
       answer = result;
     }
     answer = String(answer || '').trim();
-    if (!answer) answer = 'Не получилось сформировать ответ. Попробуй переформулировать вопрос.';
+    if (!answer) answer = 'Could not generate a response. Try rephrasing.';
 
     removeTyping();
     addMessage('assistant', answer);
     history.push({ role: 'assistant', content: answer });
-    history = history.slice(-10);
+    history = history.slice(-6);
   } catch (err) {
     console.error(err);
     removeTyping();
-    addMessage('assistant', 'Произошла ошибка при генерации ответа. Попробуй ещё раз.');
+    addMessage('assistant', 'Generation error. Try again.');
   } finally {
     generating = false;
     sendBtn.disabled = false;
@@ -289,4 +289,4 @@ document.querySelectorAll('[data-prompt]').forEach(b => b.addEventListener('clic
 }));
 </script>
 </body>
-    </html>
+  </html>
