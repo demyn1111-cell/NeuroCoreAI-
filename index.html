@@ -232,7 +232,7 @@ async function sendMessage(text) {
   try {
     const messages = [{ role: 'system', content: SYSTEM }, ...history.slice(-4)];
     const output = await generator(messages, {
-      max_new_tokens: 60,
+      max_new_tokens: 20,
       temperature: 0.6,
       top_p: 0.9,
       do_sample: true,
@@ -252,7 +252,7 @@ async function sendMessage(text) {
     removeTyping();
     addMessage('assistant', answer);
     history.push({ role: 'assistant', content: answer });
-    history = history.slice(-2);
+    history = history.slice(-1);
   } catch (err) {
     console.error(err);
     removeTyping();
