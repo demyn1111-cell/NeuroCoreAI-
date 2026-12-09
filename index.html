@@ -165,7 +165,7 @@ async function loadModel() {
     env.useBrowserCache = true;
 
     if (env.backends?.onnx?.wasm) {
-      env.backends.onnx.wasm.numThreads = 2;
+      env.backends.onnx.wasm.numThreads = 1;
       env.backends.onnx.wasm.proxy = false;
     }
 
@@ -236,7 +236,7 @@ async function sendMessage(text) {
     ];
     
     const output = await generator(messages, {
-      max_new_tokens: 40, // Очень короткий ответ для экономии памяти
+      max_new_tokens: 50, // Очень короткий ответ для экономии памяти
       temperature: 0.7,
       top_p: 0.9,
       do_sample: true,
