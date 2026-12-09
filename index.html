@@ -79,26 +79,26 @@ textarea::placeholder{color:#71819b}
     <h1>Твои идеи.<br><span class="grad">Мой интеллект.</span></h1>
     <p class="subtitle">NeuroCore — персональный ИИ-помощник. Задавай вопросы, обсуждай идеи и создавай новое.</p>
     <div class="suggestions">
-      <button class="suggestion" data-prompt="Invent an interesting HTML project">💡 Project idea</button>
-      <button class="suggestion" data-prompt="Explain simply how a neural network works">🧠 How does AI work?</button>
-      <button class="suggestion" data-prompt="Help me write a simple website">⌨️ Create a website</button>
+      <button class="suggestion" data-prompt="Invent a simple HTML project idea">💡 Project idea</button>
+      <button class="suggestion" data-prompt="Explain how a neural network works simply">🧠 How does AI work?</button>
+      <button class="suggestion" data-prompt="Write a simple website code">⌨️ Create a website</button>
     </div>
     <div class="notice" id="welcomeNotice">Нажми «Загрузить ИИ», чтобы начать</div>
   </section>
   <section class="chat" id="chat" aria-live="polite"></section>
   <div class="composer-wrap">
     <div class="loadline">
-      <span id="modelMessage">Модель: SmolLM2 135M Instruct</span>
+      <span id="modelMessage">Модель: SmolLM2 135M</span>
       <div class="progress" id="progress"><span id="progressBar"></span></div>
       <button id="loadBtn" style="border:0;background:none;color:#8fc5ff;font-size:11px;font-weight:700;cursor:pointer;padding:3px 0">Загрузить ИИ</button>
     </div>
     <div class="composer">
-      <textarea id="prompt" rows="1" placeholder="Write a message..." enterkeyhint="send" aria-label="Message"></textarea>
-      <button class="primary" id="sendBtn" aria-label="Send" title="Send">
+      <textarea id="prompt" rows="1" placeholder="Напиши сообщение..." enterkeyhint="send" aria-label="Сообщение"></textarea>
+      <button class="primary" id="sendBtn" aria-label="Отправить" title="Отправить">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m5 12 14-7-4 14-3-6-7-1Z"/><path d="m12 13 7-8"/></svg>
       </button>
     </div>
-    <div class="foot">Answers are generated on-device. Internet needed for the first load.</div>
+    <div class="foot">Ответы генерируются на устройстве.</div>
   </div>
 </main>
 </div>
@@ -106,8 +106,8 @@ textarea::placeholder{color:#71819b}
 const MODEL = 'HuggingFaceTB/SmolLM2-135M-Instruct';
 const $ = id => document.getElementById(id);
 const chatEl = $('chat'), input = $('prompt'), sendBtn = $('sendBtn');
-let generator = null, loading = false, generating = false, history = [];
-const SYSTEM = 'You are NeuroCore AI, a helpful assistant. Answer clearly and briefly in English.';
+let generator = null, loading = false, generating = false;
+const SYSTEM = 'You are a helpful AI. Answer briefly in English.';
 
 function setStatus(text, ready = false) {
   $('statusText').textContent = text;
@@ -157,14 +157,12 @@ async function loadModel() {
   $('progress').style.display = 'block';
   $('progressBar').style.width = '0%';
   setStatus('Загружаю модель');
-  $('modelMessage').textContent = 'Подключение к модели…';
+  $('modelMessage').textContent = 'Инициализация…';
 
   try {
     const { pipeline, env } = await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.7.2');
     env.allowLocalModels = false;
     env.useBrowserCache = true;
-
-    try { if (navigator.storage?.persist) await navigator.storage.persist(); } catch (_) {}
 
     if (env.backends?.onnx?.wasm) {
       env.backends.onnx.wasm.numThreads = 1;
@@ -176,17 +174,19 @@ async function loadModel() {
       if (p.status === 'progress' && Number.isFinite(p.progress)) {
         const n = Math.max(0, Math.min(100, p.progress));
         $('progressBar').style.width = n + '%';
-        $('modelMessage').textContent = 'Загрузка модели: ' + Math.round(n) + '%';
+        $('modelMessage').textContent = 'Загрузка: ' + Math.round(n) + '%';
       } else if (p.status === 'done') {
-        $('modelMessage').textContent = 'Файлы загружены — запуск модели…';
+        $('modelMessage').textContent = 'Файлы загружены — запуск…';
       } else if (p.status === 'downloading') {
         $('modelMessage').textContent = 'Скачивание ' + (p.file || 'файлов модели');
       }
     };
 
+    // ИСПОЛЬЗУЕМ САМЫЙ МАЛЕНЬКИЙ ФАЙЛ (q4f16) + ограничиваем контекст
     generator = await pipeline('text-generation', MODEL, {
       device: 'wasm',
-      dtype: 'int8',
+      dtype: 'q4f16', // ~112 МБ вместо 136 МБ (int8)
+      max_length: 128,
       progress_callback
     });
 
@@ -201,10 +201,10 @@ async function loadModel() {
     console.error(err);
     generator = null;
     setStatus('Ошибка загрузки');
-    $('modelMessage').textContent = 'Не удалось загрузить модель';
-    $('loadBtn').textContent = 'Повторить загрузку';
+    $('modelMessage').textContent = 'Не удалось загрузить';
+    $('loadBtn').textContent = 'Повторить';
     $('loadBtn').disabled = false;
-    setNotice('Не удалось запустить модель. Возможно, браузеру не хватило памяти. Закрой лишние вкладки, перезагрузи страницу и попробуй ещё раз.', true);
+    setNotice('Не хватило памяти. Полностью перезагрузите телефон и попробуйте снова.', true);
     return false;
   } finally {
     loading = false;
@@ -217,7 +217,6 @@ async function sendMessage(text) {
   input.value = '';
   resizeInput();
   addMessage('user', text);
-  history.push({ role: 'user', content: text });
   generating = true;
   sendBtn.disabled = true;
 
@@ -230,10 +229,15 @@ async function sendMessage(text) {
 
   showTyping();
   try {
-    const messages = [{ role: 'system', content: SYSTEM }, ...history.slice(-4)];
+    // Минимум контекста
+    const messages = [
+      { role: 'system', content: SYSTEM },
+      { role: 'user', content: text }
+    ];
+    
     const output = await generator(messages, {
-      max_new_tokens: 20,
-      temperature: 0.6,
+      max_new_tokens: 40, // Очень короткий ответ для экономии памяти
+      temperature: 0.7,
       top_p: 0.9,
       do_sample: true,
       repetition_penalty: 1.05
@@ -247,16 +251,14 @@ async function sendMessage(text) {
       answer = result;
     }
     answer = String(answer || '').trim();
-    if (!answer) answer = 'Could not generate a response. Try rephrasing.';
+    if (!answer) answer = 'No response.';
 
     removeTyping();
     addMessage('assistant', answer);
-    history.push({ role: 'assistant', content: answer });
-    history = history.slice(-1);
   } catch (err) {
     console.error(err);
     removeTyping();
-    addMessage('assistant', 'Generation error. Try again.');
+    addMessage('assistant', 'Generation error.');
   } finally {
     generating = false;
     sendBtn.disabled = false;
@@ -277,10 +279,9 @@ input.addEventListener('keydown', e => {
 sendBtn.addEventListener('click', () => sendMessage(input.value));
 $('loadBtn').addEventListener('click', loadModel);
 $('clearBtn').addEventListener('click', () => {
-  history = [];
   chatEl.innerHTML = '';
   $('welcome').style.display = 'flex';
-  setNotice(generator ? 'NeuroCore готов к работе.' : 'Нажми «Загрузить ИИ», чтобы начать');
+  setNotice(generator ? 'NeuroCore готов.' : 'Нажми «Загрузить ИИ».');
 });
 document.querySelectorAll('[data-prompt]').forEach(b => b.addEventListener('click', () => {
   input.value = b.dataset.prompt;
@@ -289,4 +290,4 @@ document.querySelectorAll('[data-prompt]').forEach(b => b.addEventListener('clic
 }));
 </script>
 </body>
-  </html>
+                       </html>
