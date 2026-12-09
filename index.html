@@ -186,7 +186,7 @@ async function loadModel() {
 
     generator = await pipeline('text-generation', MODEL, {
       device: 'wasm',
-      dtype: 'int8',
+      dtype: 'g4f16',
       progress_callback
     });
 
