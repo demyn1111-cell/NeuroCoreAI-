@@ -165,7 +165,7 @@ async function loadModel() {
     env.useBrowserCache = true;
 
     if (env.backends?.onnx?.wasm) {
-      env.backends.onnx.wasm.numThreads = 1;
+      env.backends.onnx.wasm.numThreads = 2;
       env.backends.onnx.wasm.proxy = false;
     }
 
