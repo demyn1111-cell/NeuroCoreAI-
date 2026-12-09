@@ -236,8 +236,8 @@ async function sendMessage(text) {
     ];
     
     const output = await generator(messages, {
-      max_new_tokens: 40, // Очень короткий ответ для экономии памяти
-      temperature: 1.2,
+      max_new_tokens: 70, // Очень короткий ответ для экономии памяти
+      temperature: 0.2,
       top_p: 0.9,
       do_sample: true,
       repetition_penalty: 1.05
